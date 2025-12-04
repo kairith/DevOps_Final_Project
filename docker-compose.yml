@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo
+    container_name: mongo-dev
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  register-service:
+    build: ./register-service
+    container_name: register-service
+    environment:
+      - PORT=4001
+      - MONGO_URI=mongodb://mongo:27017/userdb
+    ports:
+      - "4001:4001"
+    depends_on:
+      - mongo
+
+  task-service:
+    build: ./task-service
+    container_name: task-service
+    environment:
+      - PORT=4002
+      - MONGO_URI=mongodb://mongo:27017/taskdb
+      - USER_SERVICE_URL=http://register-service:4001
+      - NOTIF_SERVICE_URL=http://notification-service:4003
+    ports:
+      - "4002:4002"
+    depends_on:
+      - mongo
+      - register-service
+      - notification-service
+
+  notification-service:
+    build: ./notification-service
+    container_name: notification-service
+    environment:
+      - PORT=4003
+      - MONGO_URI=mongodb://mongo:27017/notifdb
+    ports:
+      - "4003:4003"
+    depends_on:
+      - mongo
+
+volumes:
+  mongo_data:
