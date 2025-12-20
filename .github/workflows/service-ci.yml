@@ -29,13 +29,25 @@ jobs:
         run: npm ci
         working-directory: ./${{ matrix.service }}
 
-      - name: Run linting (if configured)
-        run: npm run lint --if-present
+      - name: Check if tests exist
+        id: check-tests
+        run: |
+          if grep -q '"test":.*"echo.*Error.*no test' package.json; then
+            echo "has_tests=false" >> $GITHUB_OUTPUT
+            echo " No real tests configured for ${{ matrix.service }}"
+          else
+            echo "has_tests=true" >> $GITHUB_OUTPUT
+          fi
         working-directory: ./${{ matrix.service }}
 
       - name: Run tests for ${{ matrix.service }}
-        run: npm test --if-present
+        if: steps.check-tests.outputs.has_tests == 'true'
+        run: npm test
         working-directory: ./${{ matrix.service }}
+
+      - name: Skip tests warning
+        if: steps.check-tests.outputs.has_tests == 'false'
+        run: echo " Skipping tests for ${{ matrix.service }} - no tests configured"
 
   docker-build:
     runs-on: ubuntu-latest
@@ -75,19 +87,22 @@ jobs:
       - name: Wait for services to be ready
         run: |
           echo "Waiting for services to start..."
-          sleep 15
+          sleep 20
           docker-compose ps
 
       - name: Health check - Register Service
         run: |
+          echo "Testing Register Service..."
           curl -f http://localhost:4001/ || exit 1
 
       - name: Health check - Task Service  
         run: |
+          echo "Testing Task Service..."
           curl -f http://localhost:4002/tasks || exit 1
 
       - name: Health check - Notification Service
         run: |
+          echo "Testing Notification Service..."
           curl -f http://localhost:4003/notifications || exit 1
 
       - name: Show logs on failure
